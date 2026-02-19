@@ -9,11 +9,12 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 import undetected_chromedriver as uc
 from sqlalchemy import create_engine
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+import pyautogui
 from pyclick import HumanClicker
 hc = HumanClicker()
 
-counter = 0
-batch_size = 400 + random.randint(-30, 30)
 
 db_202= create_engine("mysql://Shraddha:%s@192.168.0.202:3306/Rera_Listing_Data"% quote("Shraddha@2026"))
 
@@ -68,27 +69,36 @@ def human_scroll(driver):
 # -------------------------------
 # mimic human click and type behavior
 # -------------------------------
+
 def click_and_type(driver, query):
     try:
-        search_box = driver.find_element(By.NAME, "q")
+        search_box = WebDriverWait(driver, 10).until(
+            EC.visibility_of_element_located((By.NAME, "q"))
+        )
 
-        # Get element position and size
-        location = search_box.location
+        location = search_box.location_once_scrolled_into_view
         size = search_box.size
 
-        # Pick a random point inside the search box
-        x = location['x'] + random.randint(1, size['width'] - 1)
-        y = location['y'] + random.randint(1, size['height'] - 1)
+        x = location['x'] + random.randint(5, size['width'] - 5)
+        y = location['y'] + random.randint(5, size['height'] - 5)
 
-        # Human-like click
-        hc.move((x, y), random.uniform(0.5, 1.5))
+        # Add browser offset if using OS-level click
+        browser_x = driver.execute_script("return window.screenX")
+        browser_y = driver.execute_script("return window.screenY")
+
+        real_x = browser_x + x
+        real_y = browser_y + y
+
+        hc.move((real_x, real_y), random.uniform(0.7, 1.6))
         hc.click()
-        time.sleep(random.uniform(0.5, 1.5))
 
-        # Now type into the same element
+        time.sleep(random.uniform(0.5, 1.2))
+
         search_box.clear()
-        search_box.send_keys(query)
-        search_box.send_keys(Keys.RETURN)
+        pyautogui.typewrite(query, interval=random.uniform(0.1, 0.3))
+        pyautogui.press('enter')
+        # search_box.send_keys(query)
+        # search_box.send_keys(Keys.RETURN)
 
     except Exception as e:
         print("Click+Type failed:", e)
@@ -98,7 +108,9 @@ def click_and_type(driver, query):
 #-------------------------------
 def get_driver():
     options = uc.ChromeOptions()
-    options.add_argument("--start-maximized")
+    #options.add_argument("--start-maximized")
+    options.add_argument("--start-fullscreen")
+
     options.add_argument("--disable-blink-features=AutomationControlled")
     options.add_argument("--lang=en-IN")
 
@@ -106,8 +118,8 @@ def get_driver():
     if random.choice([True, False]):
         print("Launching in NORMAL user mode...")
         # Use your default Chrome profile
-        options.add_argument("--user-data-dir=C:/Users/pc/AppData/Local/Google/Chrome/User Data")
-        options.add_argument("--profile-directory=Default")
+        # options.add_argument("--user-data-dir=C:/Users/pc/AppData/Local/Google/Chrome/User Data")
+        # options.add_argument("--profile-directory=Default")
     else:
         print("Launching in INCOGNITO mode...")
         options.add_argument("--incognito")
@@ -154,28 +166,27 @@ def main(driver, input_df):
                 "cricket score",
                 "news headlines"
             ])
-            # click_and_type(driver, noise_query)
+            click_and_type(driver, noise_query)
 
-
-            search_box = driver.find_element(By.NAME, "q")
-            search_box.clear()
-            search_box.send_keys(noise_query)
-            search_box.send_keys(Keys.RETURN)
-            time.sleep(random.uniform(5, 10))
+            # search_box = driver.find_element(By.NAME, "q")
+            # search_box.clear()
+            # search_box.send_keys(noise_query)
+            # search_box.send_keys(Keys.RETURN)
+            # time.sleep(random.uniform(5, 10))
 
         # --- RERA queries ---
         try:
             rera_id = row['projectReraId']
             project_name = row['projectName']
 
-            query = f"{rera_id}"
-            # click_and_type(driver, query)
-
-            search_box = driver.find_element(By.NAME, "q")
-            search_box.clear()
-            search_box.send_keys(query)
-            search_box.send_keys(Keys.RETURN)
-            time.sleep(random.uniform(3, 10))
+            query = f"{rera_id } {project_name}"
+            click_and_type(driver, query)
+            time.sleep(random.uniform(2, 5))
+            # search_box = driver.find_element(By.NAME, "q")
+            # search_box.clear()
+            # search_box.send_keys(query)
+            # search_box.send_keys(Keys.RETURN)
+            # time.sleep(random.uniform(3, 10))
 
             print("Searching for:", query)
 
